@@ -28,6 +28,7 @@ type Ctx = {
     deposit?: { amount_krw?: number; wait_ms?: number };
     order?: { reason?: string; symbol?: string; amount_krw?: number; latency_ms?: number };
     client?: { platform?: string };
+    cs?: { topic?: string };
 };
 type RumAttrs = {
     type?: string;
@@ -74,7 +75,10 @@ const won = (n?: number) => (typeof n === 'number' ? `₩${n.toLocaleString('ko-
 const sec = (ms?: number) => (typeof ms === 'number' ? `${(ms / 1000).toFixed(1)}초` : '');
 const join = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(' · ');
 
-const ISSUE_ACTIONS = ['kyc_failed', 'deposit_stuck', 'order_failed'];
+const ISSUE_ACTIONS = ['kyc_failed', 'deposit_stuck', 'order_failed', 'cs_contact_opened'];
+/** cs.topic → step. */
+const CS_STEP: Record<string, FlowStep> = { kyc: 'kyc', deposit: 'deposit', order: 'trade' };
+const CS_LABEL: Record<string, string> = { kyc: 'KYC', deposit: '입금', order: '주문' };
 
 /** The problem an event represents, or null when it is not one. */
 function issueOf(a: RumAttrs): { step: FlowStep | null; label: string } | null {
@@ -84,6 +88,10 @@ function issueOf(a: RumAttrs): { step: FlowStep | null; label: string } | null {
         if (name === 'kyc_failed') return { step: 'kyc', label: `KYC 실패 · ${c.kyc?.reason ?? '?'}` };
         if (name === 'deposit_stuck') return { step: 'deposit', label: '입금 60초+ 대기 (에러 없음)' };
         if (name === 'order_failed') return { step: 'trade', label: `주문 실패 · ${c.order?.reason ?? '?'}` };
+        if (name === 'cs_contact_opened') {
+            const topic = c.cs?.topic ?? '';
+            return { step: CS_STEP[topic] ?? null, label: `고객센터 문의 · ${CS_LABEL[topic] ?? (topic || '기타')}` };
+        }
         return null;
     }
     if (a.type === 'error') return { step: asStep(c.step), label: c.status ? `API 에러 · HTTP ${c.status}` : 'JS 에러' };
@@ -175,8 +183,15 @@ function rumRow(ts: number, a: RumAttrs): FlowRow | null {
         }
         case 'action': {
             const name = a.action?.name ?? '';
-            const level: Level | 'info' = ISSUE_ACTIONS.includes(name) ? (name === 'deposit_stuck' ? 'warn' : 'bad') : /_(completed|approved|filled)$/.test(name) ? 'ok' : 'info';
+            const level: Level | 'info' = ISSUE_ACTIONS.includes(name)
+                ? name === 'deposit_stuck' || name === 'cs_contact_opened'
+                    ? 'warn'
+                    : 'bad'
+                : /_(completed|approved|filled)$/.test(name)
+                  ? 'ok'
+                  : 'info';
             const detail = join(
+                c.cs?.topic && `문의 주제 ${CS_LABEL[c.cs.topic] ?? c.cs.topic}`,
                 c.kyc?.reason && `사유 ${c.kyc.reason}`,
                 c.kyc?.flow && `flow ${c.kyc.flow}`,
                 c.kyc?.wait_ms !== undefined && `대기 ${sec(c.kyc.wait_ms)}`,
@@ -185,7 +200,7 @@ function rumRow(ts: number, a: RumAttrs): FlowRow | null {
                 c.order?.symbol && `${c.order.symbol} ${won(c.order.amount_krw)}`,
                 c.order?.reason && `사유 ${c.order.reason}`,
             );
-            return { ...base, layer: 'action', step: asStep(c.step), title: name, detail, level };
+            return { ...base, layer: 'action', step: asStep(c.step) ?? CS_STEP[c.cs?.topic ?? ''] ?? null, title: name, detail, level };
         }
         case 'vital': {
             const v = a.vital ?? {};

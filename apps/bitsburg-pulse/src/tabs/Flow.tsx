@@ -209,7 +209,14 @@ export function Flow({ range }: { range: RangeKey }) {
                     {MAPPING.map((m) => (
                         <div key={m.step} className="flow-map-item">
                             <div>
-                                <span className="flow-analog-big">{ANALOG[m.step]}</span> ≈ <strong>{STEP_LABEL[m.step]}</strong> <span className="muted small">step:{m.step}</span>
+                                <span className="flow-analog-big">{ANALOG[m.step]}</span>
+                                {ANALOG[m.step] !== STEP_LABEL[m.step] && (
+                                    <>
+                                        {' '}
+                                        ≈ <strong>{STEP_LABEL[m.step]}</strong>
+                                    </>
+                                )}{' '}
+                                <span className="muted small">step:{m.step}</span>
                             </div>
                             <div className="muted small">{m.services}</div>
                             <div className="small">{m.why}</div>
