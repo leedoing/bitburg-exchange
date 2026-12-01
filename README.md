@@ -81,7 +81,7 @@ open http://localhost    # WEB_PORT 기본값 80
 
 ## Datadog App "Bitsburg Pulse"
 
-상황판, 운영·CS, PM·DA, BI·그로스, 캠페인, 경영 요약, 시나리오 컨트롤 탭이 있습니다. 그래프·타일·퍼널 칸을 누르면 해당 시리즈와 시간 구간으로 필터된 RUM Explorer가 열립니다.
+상황판, 운영·CS, 사용자 흐름 추적, PM·DA, BI·그로스, 캠페인, 경영 요약, 시나리오 컨트롤 탭이 있습니다. 그래프·타일·퍼널 칸을 누르면 해당 시리즈와 시간 구간으로 필터된 RUM Explorer가 열립니다. 사용자 흐름 추적 탭은 세션 하나의 화면·행동·Operation·API 호출·에러와 서버 로그를 `usr.id`·`trace_id`로 이어 한 줄로 보여 줍니다. 이 주제의 발표 자료용 Claude Cowork 프롬프트는 [`docs/SLIDES_PROMPT_USER_FLOW.md`](docs/SLIDES_PROMPT_USER_FLOW.md)에 있습니다.
 
 ```bash
 cd apps/bitsburg-pulse

@@ -55,11 +55,17 @@ Google Slides로 고객 미팅용 발표 자료를 만들어 주세요. 한국�
 
 ## 실제 사례 두 가지 (각 2장: 화면 흐름 + 무엇이 이어졌나)
 
-사례 A · SNS 연동(≈ KYC)에서 외부 벤더 타임아웃
-- 사용자: KYC 화면에서 신분증 제출 → 오래 기다림 → 실패 화면.
-- RUM: `kyc_submitted` → API 호출 `POST /api/kyc/verify` HTTP 504 → 에러 `/api/kyc/verify failed with HTTP 504` (`step: kyc`) → `kyc_failed`(`kyc.reason: timeout`) → Operation `kyc_verification` 실패.
-- 같은 `trace_id`로 이어진 서버 쪽: `bitsburg-kyc` span이 외부 벤더 호출에서 오래 걸림, `bitsburg-kyc` 로그 "KYC vendor v2 response timeout after {ms}ms", `bitsburg-api-gateway` 로그 "Upstream timeout after {ms}ms".
-- 앱 버전 3.5.0(KYC v2 흐름)에서만 생긴다는 것도 같은 화면에서 보임.
+사례 A · SNS 연동(≈ KYC)에서 외부 벤더 타임아웃 (2026-12-01 16:27 KST, 실제 데모 데이터)
+- 사용자: 데모회원1016 (`usr.id: u_001016`, 앱 3.5.0, iOS). 가입 완료 → KYC 화면에서 신분증 제출 → 23초 기다림 → 실패 → 고객센터 버튼.
+- 한 줄 타임라인 (모두 같은 세션, KYC 부분은 같은 `trace_id`):
+  - 16:27:14 `signup_completed` (가입 단계 완료)
+  - 16:27:15 `kyc_submitted` (flow v2), Operation `kyc_verification` 시작
+  - 16:27:15 브라우저 API 호출 `POST /api/kyc/verify` → 20.0초 뒤 HTTP 504
+  - 같은 trace의 서버 로그: `bitsburg-kyc-vendor` 경고 "Vendor v2 check slowed by 24261ms", `bitsburg-kyc` 에러 "KYC vendor v2 response timeout after 20003ms"
+  - 16:27:35 RUM 에러 "/api/kyc/verify failed with HTTP 504" (`step: kyc`), `kyc_failed`(`kyc.reason: timeout`, 대기 20.0초), Operation 실패(error · timeout)
+  - 16:27:37 `cs_contact_opened` + 서버 로그 "CS contact opened: kyc"
+- 메시지: 사용자가 겪은 20초 대기와 실패, 브라우저 에러, 외부 벤더 지연, 서버 에러 로그, 고객센터 문의가 `usr.id`와 `trace_id`로 한 화면에 이어진다.
+- 앱 버전 3.5.0(KYC v2 흐름)에서만 생긴다는 것도 같은 데이터에서 보임 (같은 시각 3.4.2 사용자는 v1 흐름으로 정상 또는 일반 거절).
 
 사례 B · 정산(≈ 원화 입금)이 에러 없이 멈춤
 - 사용자: 입금 요청 → "확인 중"이 1분 넘게 계속 → 고객센터 버튼.

@@ -231,7 +231,8 @@ function rumRow(ts: number, a: RumAttrs): FlowRow | null {
     }
 }
 
-type LogRow = { attributes?: { timestamp?: string; message?: string; service?: string; status?: string; attributes?: Record<string, unknown> } };
+/** `trace_id` is the reserved attribute the trace remapper fills from `dd.trace_id`; it is no longer under `attributes.dd`. */
+type LogRow = { attributes?: { timestamp?: string; message?: string; service?: string; status?: string; trace_id?: string; attributes?: Record<string, unknown> } };
 
 function logRow(r: LogRow): FlowRow {
     const at = r.attributes ?? {};
@@ -247,7 +248,7 @@ function logRow(r: LogRow): FlowRow {
         detail: status,
         level,
         service: at.service ?? '',
-        traceId: traceKey(dd.trace_id ?? attrs.trace_id ?? attrs['dd.trace_id']),
+        traceId: traceKey(at.trace_id ?? dd.trace_id ?? attrs.trace_id),
     };
 }
 
@@ -354,7 +355,10 @@ export async function getUserFlow(rangeKey: string, key: string): Promise<UserFl
         logRows = (((res as { data?: unknown[] }).data ?? []) as LogRow[]).map(logRow);
     }
 
-    const rows = [...rumRows, ...logRows].sort((a, b) => a.ts - b.ts || (a.layer === 'log' ? 1 : 0) - (b.layer === 'log' ? 1 : 0));
+    // A server log never sorts above the browser call that caused it (the browser stamps resources at request start).
+    const callTs = new Map(rumRows.filter((r) => r.layer === 'api' && r.traceId).map((r) => [r.traceId!, r.ts]));
+    const order = (r: FlowRow) => (r.layer === 'log' && r.traceId && callTs.has(r.traceId) ? Math.max(r.ts, callTs.get(r.traceId)! + 1) : r.ts);
+    const rows = [...rumRows, ...logRows].sort((a, b) => order(a) - order(b) || (a.layer === 'log' ? 1 : 0) - (b.layer === 'log' ? 1 : 0));
     return {
         range: ctx.range,
         found: true,
