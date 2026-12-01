@@ -211,6 +211,60 @@ export type BiPathsData = {
     links: BiLink[];
 };
 
+// ------------------------------------------------------------------ user flow
+/** DATA_SPEC step values (context.step on actions/errors, step on backend logs). */
+export const FLOW_STEPS = ['signup', 'kyc', 'deposit', 'trade'] as const;
+export type FlowStep = (typeof FLOW_STEPS)[number];
+
+export type FlowStepState = 'done' | 'fail' | 'stuck' | 'pending' | 'none';
+
+export type FlowSession = {
+    sessionId: string;
+    usrId: string | null;
+    usrName: string | null;
+    tier: string | null;
+    version: string;
+    platform: string;
+    ts: number;
+    /** Distinct problems seen in the session, newest first. Empty for completed sessions. */
+    issues: { step: FlowStep | null; label: string }[];
+};
+
+export type FlowSessionsData = {
+    range: ResolvedRange;
+    stuck: FlowSession[];
+    completed: FlowSession[];
+};
+
+export type FlowLayer = 'view' | 'action' | 'operation' | 'api' | 'error' | 'log';
+
+export type FlowRow = {
+    ts: number;
+    layer: FlowLayer;
+    step: FlowStep | null;
+    title: string;
+    detail: string;
+    level: Level | 'info';
+    service: string;
+    /** Decimal 64-bit trace id, as stored on RUM resources and backend logs. */
+    traceId: string | null;
+};
+
+export type UserFlowData = {
+    range: ResolvedRange;
+    found: boolean;
+    sessionId: string;
+    usrId: string | null;
+    usrName: string | null;
+    tier: string | null;
+    version: string;
+    platform: string;
+    window: Window;
+    steps: { step: FlowStep; state: FlowStepState; note: string }[];
+    rows: FlowRow[];
+    counts: { rum: number; logs: number; traces: number; errors: number };
+};
+
 export type AdminFault = { name: string; enabled: boolean; intensity: number; remainingSec: number; expiresAt: string | null };
 export type AdminState = {
     ok: boolean;

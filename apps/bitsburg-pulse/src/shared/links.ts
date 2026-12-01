@@ -25,6 +25,22 @@ export function containersUrl(w: Window): string {
     return `${DD_APP_URL}/containers?query=${encodeURIComponent('host:bitsburg-demo')}&from_ts=${Math.floor(w.from)}&to_ts=${Math.ceil(w.to)}&live=false`;
 }
 
+/** Session replay, seeked to `ts`. */
+export function replayUrl(sessionId: string, ts: number): string {
+    return `${DD_APP_URL}/rum/replay/sessions/${sessionId}?applicationId=${RUM_APP_ID}&ts=${Math.floor(ts)}`;
+}
+
+/** One APM trace (flame graph) by its trace id. */
+export function traceUrl(traceId: string): string {
+    return `${DD_APP_URL}/apm/trace/${traceId}`;
+}
+
+/** APM Trace Explorer over `w` (env is added). */
+export function tracesUrl(query: string, w: Window): string {
+    const q = `env:${ENV} ${query}`.trim();
+    return `${DD_APP_URL}/apm/traces?query=${encodeURIComponent(q)}&start=${Math.floor(w.from)}&end=${Math.ceil(w.to)}&paused=true`;
+}
+
 export const action = (...names: string[]) => `@type:action @action.name:${names.length > 1 ? `(${names.join(' OR ')})` : names[0]}`;
 
 /** Quote values that contain characters the RUM search grammar treats specially. */

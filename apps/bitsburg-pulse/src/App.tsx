@@ -7,6 +7,7 @@ import { Bi } from './tabs/Bi';
 import { Campaign } from './tabs/Campaign';
 import { Control } from './tabs/Control';
 import { Exec } from './tabs/Exec';
+import { Flow } from './tabs/Flow';
 import { Ops } from './tabs/Ops';
 import { Pm } from './tabs/Pm';
 import { Situation } from './tabs/Situation';
@@ -16,6 +17,7 @@ import { ZoomContext } from './ui/zoom';
 const TABS = [
     { value: 'situation', label: '상황판' },
     { value: 'ops', label: '운영·CS' },
+    { value: 'flow', label: '사용자 흐름 추적' },
     { value: 'pm', label: 'PM·DA' },
     { value: 'bi', label: 'BI·그로스' },
     { value: 'campaign', label: '캠페인' },
@@ -127,6 +129,7 @@ function App() {
                 <div className="content">
                     {tab === 'situation' && <Situation range={range} />}
                     {tab === 'ops' && <Ops range={range} />}
+                    {tab === 'flow' && <Flow range={range} />}
                     {tab === 'pm' && <Pm range={range} />}
                     {tab === 'bi' && <Bi range={range} />}
                     {tab === 'campaign' && <Campaign range={range} />}
