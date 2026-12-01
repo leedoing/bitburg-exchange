@@ -568,7 +568,7 @@ MCP 검증 (`execute_code` `MetricsApi.queryScalarData`, `aggregate_rum_events`)
   - 입금 지연 중인 사용자는 60초 전에 고객센터를 누르는 경우가 많아 `cs_contact_opened`도 막힘 신호로 넣었습니다.
 - 검증용으로 `kyc_vendor_slow`(0.8, 6분)와 `deposit_delay`(0.8, 6분)를 잠깐 켰고, 둘 다 자동 해제됐습니다.
 - 발표 자료 프롬프트: `docs/SLIDES_PROMPT_USER_FLOW.md` (실제 사례 u_001016 KYC 타임아웃, u_001054 입금 대기 포함).
-- 배포: 커밋 a56ebe3 → e72fc73 → 5359b7a를 EC2에 배포, Datadog App 게시 버전 c1af99a358d75b19. GitHub push는 이 시점 네트워크가 끊겨 실패해 다시 시도해야 합니다.
+- 배포: 커밋 a56ebe3 → e72fc73 → 5359b7a를 EC2에 배포, Datadog App 게시 버전 c1af99a358d75b19. GitHub push는 네트워크가 돌아온 뒤 다시 해서 main에 반영했습니다.
 
 | 확인 항목 | 결과 |
 | --- | --- |
