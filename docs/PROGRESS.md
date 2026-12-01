@@ -552,6 +552,35 @@ MCP 검증 (`execute_code` `MetricsApi.queryScalarData`, `aggregate_rum_events`)
 | S3 버킷 | 404 (없음) |
 | SSM `/bitsburg-demo/*` | 0개 |
 
+### 고객 미팅용 재가동 + 사용자 흐름 추적 탭 (2026-12-01 17:15 KST)
+
+사용자 요청: 고객 미팅을 위해 데모를 다시 켜고 Datadog App이 동작하게 하기. 고객 요구사항 "가입·SNS 연동·정산 흐름의 사용자 행동과 에러를 연결하는 방법"에 맞춰 Pulse에 "사용자 흐름 추적" 탭 추가, 발표 자료는 Claude Cowork에 맡길 프롬프트만 남기기.
+
+- 재가동 (이전과 같은 순서): SSM 비밀값 5개 → Pulse App 키 재발급(기존 db0a754e… 폐기) → 아티팩트 버킷(`-target`, 2개 추가) → `deploy.sh --url-only` → `terraform apply`(plan 추가 11, 변경 0, 삭제 0).
+  - 새 주소: 웹 **http://43.202.15.168**, Pulse **http://43.202.15.168:8080**, 인스턴스 `i-05a01ff2732d77920`.
+- Datadog App: admin API 주소 두 곳(`src/server/config.ts`의 `ADMIN_BASE_URL`, Connection `bitsburg-admin-api`의 base URL)을 새 IP로 바꿨습니다. Connection은 credentials와 함께 PATCH했고 토큰은 출력하지 않았습니다.
+- 사용자 흐름 추적 탭 (`#/flow`, `src/flow.backend.ts`, `src/tabs/Flow.tsx`)
+  - 흐름 매핑: 가입 = 가입(`signup`), SNS 연동 ≈ KYC 본인인증(`kyc`, 외부 벤더 호출), 정산 ≈ 원화 입금(`deposit`, 비동기·에러 없는 대기).
+  - 막힌 세션 목록과 비교용 정상 완주 세션, usr.id/session.id 검색.
+  - 세션 하나의 View·커스텀 Action·Operation(vital)·Error·fetch Resource를 RUM에서 읽고, 서버 로그는 `@usr.id` 또는 RUM Resource의 `_dd.trace_id`로 찾습니다. 로그의 trace id는 예약 속성 `trace_id`(API 응답 `attributes.trace_id`)에 있습니다.
+  - 같은 trace는 같은 색 칩(APM 트레이스 링크), 서버 로그는 자기 API 호출 바로 아래, 행마다 그 시점 세션 리플레이.
+  - 가입 도중 이탈한 방문자는 `usr.id`가 없어서(익명 `anonymous_id`만) 세션 기준으로 묶습니다.
+  - 입금 지연 중인 사용자는 60초 전에 고객센터를 누르는 경우가 많아 `cs_contact_opened`도 막힘 신호로 넣었습니다.
+- 검증용으로 `kyc_vendor_slow`(0.8, 6분)와 `deposit_delay`(0.8, 6분)를 잠깐 켰고, 둘 다 자동 해제됐습니다.
+- 발표 자료 프롬프트: `docs/SLIDES_PROMPT_USER_FLOW.md` (실제 사례 u_001016 KYC 타임아웃, u_001054 입금 대기 포함).
+- 배포: 커밋 a56ebe3 → e72fc73 → 5359b7a를 EC2에 배포, Datadog App 게시 버전 c1af99a358d75b19. GitHub push는 이 시점 네트워크가 끊겨 실패해 다시 시도해야 합니다.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 웹 / Pulse :8080 | 둘 다 200 (로컬 네트워크가 간헐적으로 끊겨 재시도 필요했음, EC2 CPU 약 20%·메모리 62%로 정상) |
+| RUM (MCP, 최근 60분) | 세션 약 250개, action 5,720, resource 1,764, view 833, operation 484, error 2 |
+| 사용자 흐름 탭 · u_001016 (KYC 타임아웃) | RUM 17, 서버 로그 5, 트레이스 3. `POST /api/kyc/verify` 504(20.0초)와 `bitsburg-kyc-vendor`·`bitsburg-kyc` 로그가 같은 trace 칩 |
+| 로그 (MCP, trace_id 18263253901716753081) | 3건: "KYC document received", "Vendor v2 check slowed by 24261ms", "KYC vendor v2 response timeout after 20003ms" |
+| APM (MCP, 같은 trace) | `bitsburg-web` browser.request → api-gateway → kyc → kyc-vendor 호출 TimeoutError, 20.0초 |
+| 사용자 흐름 탭 · u_001054 (입금 대기) | RUM 44, 서버 로그 12, 트레이스 27. 상태 조회 200 반복, 입금 요청 trace에 bank-gateway·wallet pending 로그 |
+| 시나리오 컨트롤 탭 (EC2 Pulse, Connection 경유) | 장애 3종 상태 표시, 오류 없음 |
+| Datadog App | 게시 버전 c1af99a358d75b19, `updated_since_deployment` false |
+
 ## 최종 요약 (2026-11-09 21:05 KST)
 
 0~7단계와 9단계를 마쳤습니다. 8단계(데이터 점검)는 요청대로 하지 않았고 아래 "다음 날 확인할 것"에 넣었습니다.

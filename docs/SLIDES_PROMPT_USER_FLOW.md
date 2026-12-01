@@ -61,16 +61,22 @@ Google Slides로 고객 미팅용 발표 자료를 만들어 주세요. 한국�
   - 16:27:14 `signup_completed` (가입 단계 완료)
   - 16:27:15 `kyc_submitted` (flow v2), Operation `kyc_verification` 시작
   - 16:27:15 브라우저 API 호출 `POST /api/kyc/verify` → 20.0초 뒤 HTTP 504
+  - 같은 trace(`18263253901716753081`)의 APM 경로: `bitsburg-web`(브라우저 요청) → `bitsburg-api-gateway` → `bitsburg-kyc` → 외부 벤더 `bitsburg-kyc-vendor` 호출에서 TimeoutError "The operation was aborted due to timeout" (20.0초)
   - 같은 trace의 서버 로그: `bitsburg-kyc-vendor` 경고 "Vendor v2 check slowed by 24261ms", `bitsburg-kyc` 에러 "KYC vendor v2 response timeout after 20003ms"
   - 16:27:35 RUM 에러 "/api/kyc/verify failed with HTTP 504" (`step: kyc`), `kyc_failed`(`kyc.reason: timeout`, 대기 20.0초), Operation 실패(error · timeout)
   - 16:27:37 `cs_contact_opened` + 서버 로그 "CS contact opened: kyc"
 - 메시지: 사용자가 겪은 20초 대기와 실패, 브라우저 에러, 외부 벤더 지연, 서버 에러 로그, 고객센터 문의가 `usr.id`와 `trace_id`로 한 화면에 이어진다.
 - 앱 버전 3.5.0(KYC v2 흐름)에서만 생긴다는 것도 같은 데이터에서 보임 (같은 시각 3.4.2 사용자는 v1 흐름으로 정상 또는 일반 거절).
 
-사례 B · 정산(≈ 원화 입금)이 에러 없이 멈춤
-- 사용자: 입금 요청 → "확인 중"이 1분 넘게 계속 → 고객센터 버튼.
-- RUM: `deposit_requested` → 상태 조회 API는 계속 HTTP 200(pending) → `deposit_stuck`(대기 60초+) → `cs_contact_opened`.
-- 에러 로그·5xx가 하나도 없어서 에러 모니터로는 못 잡는다는 점이 핵심.
+사례 B · 정산(≈ 원화 입금)이 에러 없이 멈춤 (2026-12-01 16:53 KST, 실제 데모 데이터)
+- 사용자: 데모회원1054 (`usr.id: u_001054`, 앱 3.4.2, iOS). 가입·KYC 완료 → 90만 원 입금 요청 → "확인 중"이 계속 → 약 45초 뒤 고객센터 버튼.
+- 한 줄 타임라인:
+  - 16:53:54 `deposit_requested`(₩900,000), 브라우저 `POST /api/wallet/deposit` HTTP 200, Operation `krw_deposit` 시작
+  - 16:53:56부터 2초마다 `GET /api/wallet/deposit/{id}` → 매번 HTTP 200 (상태 pending)
+  - 처음 입금 요청과 같은 trace의 서버 로그: `bitsburg-bank-gateway` "Bank transfer confirmation still processing", `bitsburg-wallet` 경고 "Bank confirmation pending, retry 1"
+  - 16:54:40 무렵 `cs_contact_opened`(문의 주제: 입금). 60초를 넘기면 `deposit_stuck`도 남습니다.
+- RUM 에러 0건, 5xx 0건. 에러 모니터로는 못 잡는다는 점이 핵심.
+- 이렇게 60초 전에 고객센터를 누르는 사용자가 많아서, Pulse는 고객센터 문의도 "막힌 사용자" 신호로 봅니다.
 - 같은 `usr.id`로 찾은 서버 로그: `bitsburg-wallet` 경고 "Bank confirmation pending, retry {n}" (`step: deposit`, 은행 게이트웨이 확인을 계속 재시도).
 - 해결: "에러"가 아니라 "단계가 끝나지 않음"(`deposit_stuck`, Operation 미완료, 대기 시간)을 지표로 봅니다.
 
@@ -85,7 +91,7 @@ Google Slides로 고객 미팅용 발표 자료를 만들어 주세요. 한국�
 ## Bitsburg Pulse "사용자 흐름 추적" 탭 (라이브 데모 소개 1장)
 
 Datadog 계정이 없는 사람도 위 1~5를 한 화면에서 봅니다.
-- 왼쪽: 지금 막힌 사용자 목록 (KYC 실패, 입금 60초+ 대기, 주문 실패, API 에러, 가입 중단) + 비교용 정상 완주 사용자. `usr.id`나 `session.id`로 검색.
+- 왼쪽: 지금 막힌 사용자 목록 (KYC 실패, 입금 60초+ 대기, 주문 실패, API 에러, 고객센터 문의, 가입 중단) + 비교용 정상 완주 사용자. `usr.id`나 `session.id`로 검색.
 - 오른쪽 위: 그 사람의 4단계 결과 (가입 / KYC ≈ SNS 연동 / 원화 입금 ≈ 정산 / 주문 — 완료·실패·멈춤·진행 중).
 - 오른쪽 아래: 화면·행동·Operation·API 호출·에러·서버 로그를 한 줄 타임라인으로. 같은 `trace_id`는 같은 색 칩이라 "브라우저의 이 호출이 서버의 이 로그"가 눈으로 이어짐. 칩을 누르면 APM 트레이스, ▶를 누르면 그 시점 세션 리플레이.
 - 주소: http://43.202.15.168:8080/#/flow?range=1h
