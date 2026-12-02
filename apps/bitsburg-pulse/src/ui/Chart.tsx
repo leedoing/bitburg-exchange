@@ -29,11 +29,28 @@ type Props = {
     link?: ChartLink;
     /** Where `link` goes, for tooltips. */
     linkTarget?: string;
+    /** x-axis and tooltip time format. */
+    tickFormat?: (ms: number) => string;
+    /** Per-series colors (hex) instead of the default palette. */
+    colors?: string[];
 };
 
 const defaultFormat = (n: number) => (Math.abs(n) < 10 ? String(Math.round(n * 10) / 10) : Math.round(n).toLocaleString('ko-KR'));
 
-export function Chart({ series, window, faults = [], kind = 'line', height = 180, format = defaultFormat, threshold, empty, link, linkTarget = 'RUM Explorer' }: Props) {
+export function Chart({
+    series,
+    window,
+    faults = [],
+    kind = 'line',
+    height = 180,
+    format = defaultFormat,
+    threshold,
+    empty,
+    link,
+    linkTarget = 'RUM Explorer',
+    tickFormat = clock,
+    colors = PALETTE,
+}: Props) {
     const width = 720;
     const pad = { l: 52, r: 12, t: 12, b: 24 };
     const innerW = width - pad.l - pad.r;
@@ -116,7 +133,7 @@ export function Chart({ series, window, faults = [], kind = 'line', height = 180
         if (!dragged.current) openUrl(link?.(label, w));
     };
     const tip = (label: string | null, t: number) =>
-        `${label ?? '전체'} · ${clock(t)}~${clock(t + bucket)} · 클릭하면 ${linkTarget}${zoom ? ' · 드래그하면 구간 확대' : ''}`;
+        `${label ?? '전체'} · ${tickFormat(t)}~${tickFormat(t + bucket)} · 클릭하면 ${linkTarget}${zoom ? ' · 드래그하면 구간 확대' : ''}`;
 
     return (
         <div className={`chart ${link ? 'chart-link' : ''} ${zoom ? 'chart-zoom' : ''}`}>
@@ -145,7 +162,7 @@ export function Chart({ series, window, faults = [], kind = 'line', height = 180
                 ))}
                 {xTicks.map((t) => (
                     <text key={t} x={x(t)} y={height - 6} className="axis" textAnchor="middle">
-                        {clock(t)}
+                        {tickFormat(t)}
                     </text>
                 ))}
                 {threshold && (
@@ -161,7 +178,7 @@ export function Chart({ series, window, faults = [], kind = 'line', height = 180
                         <polyline
                             key={s.label}
                             fill="none"
-                            stroke={PALETTE[i % PALETTE.length]}
+                            stroke={colors[i % colors.length]}
                             strokeWidth={2}
                             points={s.points.map(([t, v]) => `${x(t)},${y(v)}`).join(' ')}
                         />
@@ -190,7 +207,7 @@ export function Chart({ series, window, faults = [], kind = 'line', height = 180
                                 y={y(v)}
                                 width={Math.max(1, step / nBars - 1)}
                                 height={Math.max(0, pad.t + innerH - y(v))}
-                                fill={PALETTE[i % PALETTE.length]}
+                                fill={colors[i % colors.length]}
                                 className={link && v > 0 ? 'bar-link' : undefined}
                                 onClick={link && v > 0 ? () => go(s.label, bucketOf(t)) : undefined}
                             >
@@ -212,12 +229,12 @@ export function Chart({ series, window, faults = [], kind = 'line', height = 180
                 {series.map((s, i) =>
                     link ? (
                         <button key={s.label} type="button" className="legend-link" onClick={() => go(s.label, window)} title={`${s.label} · 이 구간 전체를 ${linkTarget}에서 보기`}>
-                            <i style={{ background: PALETTE[i % PALETTE.length] }} />
+                            <i style={{ background: colors[i % colors.length] }} />
                             {s.label} ↗
                         </button>
                     ) : (
                         <span key={s.label}>
-                            <i style={{ background: PALETTE[i % PALETTE.length] }} />
+                            <i style={{ background: colors[i % colors.length] }} />
                             {s.label}
                         </span>
                     ),

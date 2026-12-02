@@ -9,7 +9,7 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.join(r
 const base = process.argv[2] || 'http://localhost:5173/';
 const out = path.resolve(process.argv[3] || path.join(repo, 'docs/screenshots'));
 const range = process.argv[4] || '1h';
-const tabs = ['situation', 'ops', 'pm', 'campaign', 'exec', 'control'];
+const tabs = (process.env.TABS || 'situation,ops,arch,security,pm,campaign,exec,control').split(',');
 
 (async () => {
     fs.mkdirSync(out, { recursive: true });

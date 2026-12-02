@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { FAULT_LABEL, LEVEL_LABEL, type FaultName, type FaultWindow, type Level, type StageSignal } from '../shared/types';
 import { CountUp } from './CountUp';
 import { elapsed } from './format';
+import { useNow } from './useNow';
 
 export function Card({ title, extra, children, className }: { title?: ReactNode; extra?: ReactNode; children: ReactNode; className?: string }) {
     return (
@@ -25,6 +26,7 @@ export function Tile({
     sub,
     level,
     href,
+    linkTitle = 'RUM Explorer에서 보기',
 }: {
     label: string;
     value: number;
@@ -32,6 +34,7 @@ export function Tile({
     sub?: ReactNode;
     level?: Level;
     href?: string | null;
+    linkTitle?: string;
 }) {
     const body = (
         <>
@@ -47,7 +50,7 @@ export function Tile({
     );
     const cls = `tile ${level ? `lv-${level}` : ''}`;
     return href ? (
-        <a className={`${cls} tile-link`} href={href} target="_blank" rel="noreferrer" title="RUM Explorer에서 보기">
+        <a className={`${cls} tile-link`} href={href} target="_blank" rel="noreferrer" title={linkTitle}>
             {body}
         </a>
     ) : (
@@ -100,15 +103,6 @@ export function TrafficLights({ stages, links }: { stages: StageSignal[]; links?
             ))}
         </div>
     );
-}
-
-function useNow(intervalMs = 1000) {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        const id = setInterval(() => setNow(Date.now()), intervalMs);
-        return () => clearInterval(id);
-    }, [intervalMs]);
-    return now;
 }
 
 export function FaultBanner({ faults, campaign }: { faults: FaultWindow[]; campaign: FaultWindow | null }) {

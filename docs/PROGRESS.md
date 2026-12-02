@@ -581,6 +581,22 @@ MCP 검증 (`execute_code` `MetricsApi.queryScalarData`, `aggregate_rum_events`)
 | 시나리오 컨트롤 탭 (EC2 Pulse, Connection 경유) | 장애 3종 상태 표시, 오류 없음 |
 | Datadog App | 게시 버전 c1af99a358d75b19, `updated_since_deployment` false |
 
+### Pulse 탭 추가: 🛰️ 아키텍처·트래픽, 🛡️ 보안 (2026-12-03 03:10 KST)
+
+hj-jg 운영 상황판의 아키텍처 지도·보안 화면을 이 데모 구성에 맞춰 옮겼습니다. hj-jg 설정 파일은 가져오지 않았고 `datadog-app.config.json` 의 id·datadogSite 는 그대로입니다. 새 쓰기 동작은 없습니다 (장애 강조는 기존 `getAdminState` 읽기만).
+
+- 코드: `src/shared/arch.ts`(노드 15·엣지 16, 장애 경로), `src/arch.backend.ts` `getArch`, `src/security.backend.ts` `getSecurity`, `src/ui/{archModel,securityModel}.ts`, `src/ui/ArchMap.tsx`, `src/tabs/{Arch,Security}.tsx`. `Chart` 에 `tickFormat`·`colors`, `Tile` 에 `linkTitle` 추가.
+- 엣지는 서비스 코드와 MCP `peer.service` 메트릭으로 확인: 처음 스펙과 달리 kyc·wallet 도 postgres 에 쓰고 matching-engine 은 쓰지 않습니다. traffic-gen 은 옆 노드가 아니라 브라우저 노드를 만듭니다.
+- 확인 중 발견: `trace.express.request` 에 Docker 헬스체크 `GET /healthz`(서비스마다 시간당 약 234건, p95 1ms 미만)가 섞여 p95가 크게 낮게 나옵니다 (kyc-vendor 68ms → 제외 후 2.02초). 새 탭은 제외했습니다. 기존 캠페인 탭 주문 p95(`pulse.backend.ts`)도 같은 문제가 있어 따로 결정이 필요합니다.
+- 검증: `npm run typecheck && npm run lint` 통과. `kyc_vendor_slow` 를 18:00:38~18:02:28 UTC 동안 켜서 브라우저 → web → api-gateway → kyc → kyc-vendor 경로가 빨간 점선, kyc-vendor 에 "장애 주입 중"·경과 01:11·남은 4분·강도 70% 가 나오는 것을 확인하고 껐습니다. 스크린샷 `docs/screenshots/pulse-{arch,security}-1h.png`.
+
+| 보안 KPI | Pulse | DDSQL 직접 조회 |
+| --- | --- | --- |
+| 열린 발견 항목 | 6건 (중간 2 · 낮음 2 · 정보 2) | misconfiguration medium 2, misconfiguration low 2, sensitive_data unknown 2 |
+| 치명·높음 | 0건 | 0건 |
+| SIEM 신호 30일 | 77건 (중간 5 · 낮음 1 · 정보 71) | medium 5, low 1, info 71 |
+| 수집 중인 보안 제품 | 3 / 8 (CSPM · SDS · Cloud SIEM) | AAP·IAST·SBOM·Workload Protection·Code Security 데이터 없음 |
+
 ## 최종 요약 (2026-11-09 21:05 KST)
 
 0~7단계와 9단계를 마쳤습니다. 8단계(데이터 점검)는 요청대로 하지 않았고 아래 "다음 날 확인할 것"에 넣었습니다.

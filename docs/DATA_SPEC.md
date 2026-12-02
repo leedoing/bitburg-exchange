@@ -426,6 +426,8 @@ POST /admin/faults 바디 예: { "fault": "kyc_vendor_slow", "enabled": true, "i
 | ------------------- | ------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | **상황판** (기본)        | 전원            | 퍼널 4단계 신호등, 진행 중 장애 배너, 최근 Event 타임라인                                                 | operation 메트릭, Events                                    |
 | **운영 · CS**         | 서비스운영·거래지원    | "지금 장애인가?" 단계별 상태, 입금 대기 최장 시간, CS 문의 추이, "Bits에게 물어볼 질문" 복사 버튼                       | pending_seconds, [cs.contact](http://cs.contact), 모니터 상태 |
+| **🛰️ 아키텍처·트래픽** `#/arch` | 개발·인프라·운영 | EC2 한 대 위 전체 구성도(선 굵기 = 처리량, 점 = 흐름, 색 = 상태, 클릭하면 경로 강조), 노드 상세 패널, 서비스별 트래픽 표, 진행 중 장애는 경로를 빨간 점선으로 + 경과 시간 | APM trace 메트릭, RUM resource, container.*, admin 상태, Events (아래 10.1) |
+| **🛡️ 보안** `#/security` | 보안·인프라 | 열린 보안 발견 항목(CSPM·SDS), Cloud SIEM 신호 30일, 지도 노드 🛡 배지, 수집 범위("수집 안 됨(꺼짐)"과 "문제 없음(0건)" 구분). 기간 토글·줌과 무관 | DDSQL `dd.security_findings`, `dd.security_signals` (아래 10.2) |
 | **PM · DA**         | 프로덕트·전략기획     | 버전별 퍼널(3.4.2 vs 3.5.0), 단계별 이탈, **추정 손실 = 이탈 사용자 × 평균 입금액**(입력값 조절 가능), 이탈 세션 리플레이 링크 | RUM actions 집계, deposit.amount_krw                       |
 | **캠페인**             | 그로스·사업개발·거래지원 | 캠페인 vs 평시: 유입, 가입, 주문 수, 거래대금, 주문 p95와 실패율을 한 타임라인에 겹침                                | order.* 메트릭, RUM [campaign.id](http://campaign.id)       |
 | **경영 요약**           | 팀장급           | 오늘의 한 줄 요약, 장애별 추정 영향(건수·금액·사용자) 카드                                                   | 위 데이터 요약                                                 |
@@ -438,4 +440,34 @@ POST /admin/faults 바디 예: { "fault": "kyc_vendor_slow", "enabled": true, "i
 - 백엔드 함수에서 Datadog 데이터를 읽습니다(@datadog/action-catalog 또는 Datadog API). 브라우저 코드에 API 키나 admin 토큰을 넣지 않습니다.
 - 디자인: DRUIDS 컴포넌트를 기본으로 하되, 숫자 타일은 크게, 장애 구간은 붉은 밴드로, 숫자가 바뀔 때 카운트업 애니메이션. 한눈에 "지금 괜찮은지 / 얼마나 손해인지"가 보여야 합니다.
 - 탭은 URL(딥링크)로 바로 열리게 합니다. 발표 중 탭 전환을 링크로 미리 준비해 둘 수 있습니다.
+
+### 10.1 아키텍처·트래픽 탭 (`#/arch`)
+
+노드는 docker-compose 컨테이너, 엣지는 `services/*/src` 의 실제 호출(fetch, `pool.query`)과 Datadog `peer.service` 메트릭으로 확인한 16개입니다 (`apps/bitsburg-pulse/src/shared/arch.ts`).
+
+| 엣지 | 지표 |
+| --- | --- |
+| traffic-gen → 브라우저 | RUM 세션 수 |
+| 브라우저 → web | RUM `@type:resource @resource.type:(fetch OR xhr)` 건수·실패(`-@resource.status_code:[200 TO 399]`)·`@resource.duration` p95 |
+| web → api-gateway, web → admin | 도착 서비스의 `trace.express.request.{hits,errors}`, `p95:trace.express.request` |
+| api-gateway → auth·kyc·wallet·order, kyc → kyc-vendor, wallet → bank-gateway, order → matching | `trace.http.request.{hits,errors}`, `p95:trace.http.request` by `{service,peer.service}` |
+| auth·kyc·wallet·order → postgres | `trace.pg.query.{hits,errors}`, `p95:trace.pg.query` by `{service}` |
+| admin → postgres (점선) | 위와 같음. 장애 스위치 쓰기 |
+
+- 모든 서비스 지표는 `env:demo-coinone` 이고 `!resource_name:get_/healthz` (Docker 헬스체크, 서비스마다 분당 약 4건)를 뺍니다. DB 지표는 모든 서비스가 5초마다 장애 스위치를 읽는 `!resource_name:select_key_value_from_demo_state_where_key_in` 을 뺍니다. matching-engine 은 DB에 쓰지 않습니다.
+- 컨테이너: `container.cpu.usage`(나노코어, 1e7 = vCPU 1개의 1%), `container.memory.usage` by `{container_name}`, `host:bitsburg-demo`. datadog-agent 는 자기 컨테이너를 수집하지 않으므로 `datadog.agent.running`, `datadog.trace_agent.receiver.spans_received` 로 봅니다. 호스트: `system.cpu.user + system.cpu.system`, `system.mem.pct_usable`.
+- 상태 기준: 에러율 1% 주의, 5% 장애. p95 주의/장애(초): kyc·kyc-vendor 4/8, bank-gateway 20/45, order·matching 0.5/1, api-gateway·web·브라우저 5/10, postgres 0.1/0.3, 그 외 1/3.
+- 장애 경로: admin `/admin/state` 의 켜진 스위치(기존 `getAdminState`, 읽기만). 경과 시간은 `source:bitsburg-admin` 장애 시작 Event, 남은 시간은 admin `remainingSec`. 지난 구간을 보고 있으면 그 구간에 겹친 장애 Event 로 표시합니다.
+  - `kyc_vendor_slow`: 브라우저 → web → api-gateway → kyc → kyc-vendor
+  - `deposit_delay`: 브라우저 → web → api-gateway → wallet → bank-gateway
+  - `listing_spike`: 브라우저 → web → api-gateway → order → matching, order → postgres
+
+### 10.2 보안 탭 (`#/security`)
+
+"현재 열린 항목 · SIEM 최근 30일" 기준이며 기간 토글과 드래그 줌을 따르지 않습니다. 5분마다 갱신합니다.
+
+- 발견 항목: `dd.security_findings`, 필터 `@status:open -@workflow.mute.is_muted:true (@resource_name:*bitsburg* OR @resource_name:*bitburg*)`. 건수는 `GROUP BY finding_type, resource_type, resource_name, severity` 집계로, 목록은 치명·높음만 `ORDER BY score DESC LIMIT 100`, 설정 오류·민감 데이터는 `LIMIT 200` 으로 따로 가져옵니다. 심각도 `unknown`(SDS)은 "정보"로 셉니다.
+- SIEM: `dd.security_signals`, 필터 `@workflow.rule.type:("Log Detection" OR "Signal Correlation")`, 시각은 `timestamp` 컬럼(`@timestamp` 는 비어 있음). 일별 막대(KST 자정 기준)의 끝은 max(현재, 최신 신호 시각). SIEM 신호는 계정 전체 기준이라 지도 노드에 붙이지 않고 "AWS 계정 전체"로 표시합니다.
+- 노드 매핑은 `resource_type` 으로 정합니다: `logs`·`service` → 서비스 이름의 노드, `aws_security_group` bitsburg-demo-web → web, `host`·`aws_instance` → EC2 박스, 컨테이너 이미지 `bitsburg-services` → "공통 서비스 이미지" 묶음, 그 외 클라우드 리소스(S3 등) → "기타 클라우드 리소스".
+- 링크: 발견 항목 `/security/finding/<id>`, SIEM 규칙 `/security/siem/signals?query=@workflow.rule.name:"<규칙>"`.
 

@@ -35,4 +35,15 @@ export function elapsed(fromMs: number, nowMs: number): string {
     return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** Seconds as `120ms` / `2.3초` / `45초`. */
+export function secs(s: number): string {
+    if (!Number.isFinite(s) || s <= 0) return '-';
+    if (s < 1) return `${Math.round(s * 1000)}ms`;
+    return s < 10 ? `${s.toFixed(1)}초` : `${Math.round(s)}초`;
+}
+
+export function day(ms: number): string {
+    return new Date(ms).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' });
+}
+
 export const ratio = (a: number, b: number) => (b > 0 ? a / b : 0);

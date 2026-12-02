@@ -265,6 +265,66 @@ export type UserFlowData = {
     counts: { rum: number; logs: number; traces: number; errors: number };
 };
 
+// ------------------------------------------------------------------ architecture
+/** Requests and errors over the window; p95 in seconds. */
+export type ArchStat = { requests: number; errors: number; p95: number };
+
+export type ArchData = {
+    range: ResolvedRange;
+    windows: FaultWindow[];
+    now: number;
+    /** Keyed by DATA_SPEC service name (trace.express.request). */
+    services: Record<string, ArchStat>;
+    /** Keyed by ARCH_EDGES id. */
+    edges: Record<string, ArchStat>;
+    /** Keyed by container_name. CPU in % of one vCPU, memory in MB. */
+    containers: Record<string, { cpuPct: number; memMb: number }>;
+    rum: { sessions: number; apiCalls: number; apiErrors: number; apiP95: number; errors: number };
+    host: { cpuPct: number; memPct: number; agentRunning: number; spans: number };
+    /** Requests per service over time (label = service name). */
+    series: Series[];
+    errorSeries: Series[];
+    failures: string[];
+};
+
+// ------------------------------------------------------------------ security
+export const SIEM_WINDOW_DAYS = 30;
+
+export type FindingCount = { type: string; resourceType: string; resource: string; severity: string; n: number };
+
+export type SecurityFinding = {
+    id: string;
+    type: string;
+    resource: string;
+    resourceType: string;
+    severity: string;
+    title: string;
+    rule: string | null;
+    pkg: string | null;
+    pkgVersion: string | null;
+    remediation: string | null;
+    file: string | null;
+    exploit: boolean;
+    score: number | null;
+    firstSeen: number | null;
+};
+
+export type SecuritySignal = { id: string; ts: number; rule: string; severity: string; triage: string | null; source: string | null };
+
+export type SecurityData = {
+    generatedAt: number;
+    siemFrom: number;
+    /** Open findings grouped by type, resource and severity (exact counts at any volume). null when the query failed. */
+    counts: FindingCount[] | null;
+    /** Critical and high findings, highest score first. */
+    priority: SecurityFinding[] | null;
+    /** Misconfigurations and sensitive data findings (low volume by nature). */
+    config: SecurityFinding[] | null;
+    signals: SecuritySignal[] | null;
+    signalsTruncated: boolean;
+    failures: string[];
+};
+
 export type AdminFault = { name: string; enabled: boolean; intensity: number; remainingSec: number; expiresAt: string | null };
 export type AdminState = {
     ok: boolean;

@@ -41,6 +41,18 @@ export function tracesUrl(query: string, w: Window): string {
     return `${DD_APP_URL}/apm/traces?query=${encodeURIComponent(q)}&start=${Math.floor(w.from)}&end=${Math.ceil(w.to)}&paused=true`;
 }
 
+/** One Security finding (CSPM, SDS, vulnerability...). */
+export function findingUrl(id: string): string {
+    return `${DD_APP_URL}/security/finding/${encodeURIComponent(id)}`;
+}
+
+/** Cloud SIEM signals matching `query` over `w`. */
+export function signalsUrl(query: string, w: Window): string {
+    return `${DD_APP_URL}/security/siem/signals?query=${encodeURIComponent(query)}&start=${Math.floor(w.from)}&end=${Math.ceil(w.to)}&live=false`;
+}
+
+export const SECURITY_SUMMARY_URL = `${DD_APP_URL}/security/summary`;
+
 export const action = (...names: string[]) => `@type:action @action.name:${names.length > 1 ? `(${names.join(' OR ')})` : names[0]}`;
 
 /** Quote values that contain characters the RUM search grammar treats specially. */

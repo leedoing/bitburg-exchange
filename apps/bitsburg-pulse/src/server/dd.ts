@@ -193,13 +193,13 @@ export async function scalars<K extends string>(qs: Record<K, Q>, w: Window): Pr
     return out;
 }
 
-/** One grouped scalar query: returns { groupValue: number }. */
-export async function grouped(q: Q, w: Window): Promise<Record<string, number>> {
+/** One grouped scalar query: returns { groupValue: number }. `limit` sets the formula's group cap for metric queries. */
+export async function grouped(q: Q, w: Window, limit?: number): Promise<Record<string, number>> {
     const res = await queryScalarData({
         inputs: {
             range: { from: iso(w.from), to: iso(w.to) },
             queries: [toQuery(q, 'q0', true)],
-            formulas: [{ formula: 'q0' }],
+            formulas: [limit ? { formula: 'q0', limit: { count: limit } } : { formula: 'q0' }],
         },
     } as Parameters<typeof queryScalarData>[0]);
     const cols = (res.data?.attributes?.columns ?? []) as Column[];

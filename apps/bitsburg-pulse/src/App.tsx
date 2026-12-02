@@ -2,7 +2,8 @@ import { ToggleButtons } from '@datadog/druids/form/ToggleButtons';
 import { useIsFetching } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { asRangeKey, customRange, parseCustomRange, PRESET_RANGES, type PresetRange, type RangeKey, type Window } from './shared/types';
+import { asRangeKey, customRange, parseCustomRange, PRESET_RANGES, SIEM_WINDOW_DAYS, type PresetRange, type RangeKey, type Window } from './shared/types';
+import { Arch } from './tabs/Arch';
 import { Bi } from './tabs/Bi';
 import { Campaign } from './tabs/Campaign';
 import { Control } from './tabs/Control';
@@ -10,6 +11,7 @@ import { Exec } from './tabs/Exec';
 import { Flow } from './tabs/Flow';
 import { Ops } from './tabs/Ops';
 import { Pm } from './tabs/Pm';
+import { Security } from './tabs/Security';
 import { Situation } from './tabs/Situation';
 import { clock, dateTime } from './ui/format';
 import { ZoomContext } from './ui/zoom';
@@ -17,6 +19,8 @@ import { ZoomContext } from './ui/zoom';
 const TABS = [
     { value: 'situation', label: '상황판' },
     { value: 'ops', label: '운영·CS' },
+    { value: 'arch', label: '🛰️ 아키텍처·트래픽' },
+    { value: 'security', label: '🛡️ 보안' },
     { value: 'flow', label: '사용자 흐름 추적' },
     { value: 'pm', label: 'PM·DA' },
     { value: 'bi', label: 'BI·그로스' },
@@ -25,6 +29,8 @@ const TABS = [
     { value: 'control', label: '시나리오 컨트롤' },
 ] as const;
 type TabKey = (typeof TABS)[number]['value'];
+/** Tabs that ignore the range toggle and drag zoom. */
+const FIXED_RANGE_TABS: readonly TabKey[] = ['control', 'security'];
 
 const RANGES: { value: PresetRange; label: string }[] = [
     { value: '1h', label: '1시간' },
@@ -93,7 +99,8 @@ function App() {
                 </div>
                 <div className="top-right">
                     <span className={`sync ${fetching ? 'sync-on' : ''}`}>{fetching ? '갱신 중' : '실시간 · 30초'}</span>
-                    {tab !== 'control' && custom && (
+                    {tab === 'security' && <span className="scope-chip">현재 열린 항목 · SIEM 최근 {SIEM_WINDOW_DAYS}일</span>}
+                    {!FIXED_RANGE_TABS.includes(tab) && custom && (
                         <span className="zoom-chip" title="그래프에서 드래그한 구간입니다. 브라우저 뒤로 가기로 이전 구간으로 돌아갈 수도 있습니다.">
                             선택 구간 {zoomLabel(custom)}
                             <button type="button" onClick={clearZoom}>
@@ -101,7 +108,7 @@ function App() {
                             </button>
                         </span>
                     )}
-                    {tab !== 'control' && (
+                    {!FIXED_RANGE_TABS.includes(tab) && (
                         <ToggleButtons<PresetRange, true>
                             canBeEmpty
                             options={RANGES}
@@ -129,6 +136,8 @@ function App() {
                 <div className="content">
                     {tab === 'situation' && <Situation range={range} />}
                     {tab === 'ops' && <Ops range={range} />}
+                    {tab === 'arch' && <Arch range={range} />}
+                    {tab === 'security' && <Security />}
                     {tab === 'flow' && <Flow range={range} />}
                     {tab === 'pm' && <Pm range={range} />}
                     {tab === 'bi' && <Bi range={range} />}
