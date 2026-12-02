@@ -587,7 +587,7 @@ hj-jg 운영 상황판의 아키텍처 지도·보안 화면을 이 데모 구�
 
 - 코드: `src/shared/arch.ts`(노드 15·엣지 16, 장애 경로), `src/arch.backend.ts` `getArch`, `src/security.backend.ts` `getSecurity`, `src/ui/{archModel,securityModel}.ts`, `src/ui/ArchMap.tsx`, `src/tabs/{Arch,Security}.tsx`. `Chart` 에 `tickFormat`·`colors`, `Tile` 에 `linkTitle` 추가.
 - 엣지는 서비스 코드와 MCP `peer.service` 메트릭으로 확인: 처음 스펙과 달리 kyc·wallet 도 postgres 에 쓰고 matching-engine 은 쓰지 않습니다. traffic-gen 은 옆 노드가 아니라 브라우저 노드를 만듭니다.
-- 확인 중 발견: `trace.express.request` 에 Docker 헬스체크 `GET /healthz`(서비스마다 시간당 약 234건, p95 1ms 미만)가 섞여 p95가 크게 낮게 나옵니다 (kyc-vendor 68ms → 제외 후 2.02초). 새 탭은 제외했습니다. 기존 캠페인 탭 주문 p95(`pulse.backend.ts`)도 같은 문제가 있어 따로 결정이 필요합니다.
+- 확인 중 발견: `trace.express.request` 에 Docker 헬스체크 `GET /healthz`(서비스마다 시간당 약 234건, p95 1ms 미만)가 섞여 p95가 크게 낮게 나옵니다 (kyc-vendor 68ms → 제외 후 2.02초). 새 탭은 제외했고, 승인을 받아 상황판 주문 신호등·캠페인 탭 주문 p95(`pulse.backend.ts`)도 제외했습니다 (최근 1시간 60ms → 142ms). 모니터 `infra/datadog/monitors.tf` 주문 p95와 대시보드 위젯도 같은 쿼리라 terraform apply 승인 후 고칠 대상입니다.
 - 검증: `npm run typecheck && npm run lint` 통과. `kyc_vendor_slow` 를 18:00:38~18:02:28 UTC 동안 켜서 브라우저 → web → api-gateway → kyc → kyc-vendor 경로가 빨간 점선, kyc-vendor 에 "장애 주입 중"·경과 01:11·남은 4분·강도 70% 가 나오는 것을 확인하고 껐습니다. 스크린샷 `docs/screenshots/pulse-{arch,security}-1h.png`.
 
 | 보안 KPI | Pulse | DDSQL 직접 조회 |

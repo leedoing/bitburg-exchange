@@ -29,6 +29,7 @@ import type {
     StageSignal,
     Window,
 } from './shared/types';
+import { HEALTHCHECK_RESOURCE } from './shared/arch';
 import { asRangeKey } from './shared/types';
 
 const MIN = 60_000;
@@ -53,7 +54,7 @@ async function stageSignals(now: number): Promise<StageSignal[]> {
                 kycTotal: m(`sum:bitsburg.kyc.result{${e}}.as_count()`),
                 pendingMax: m(`max:bitsburg.deposit.pending_seconds{${e}}`, 'max'),
                 pendingCount: m(`max:bitsburg.deposit.pending_count{${e}}`, 'max'),
-                orderP95: m(`p95:trace.express.request{service:bitsburg-order,${e}}`, 'avg'),
+                orderP95: m(`p95:trace.express.request{service:bitsburg-order,${e},!resource_name:${HEALTHCHECK_RESOURCE}}`, 'avg'),
                 orderFailed: m(`sum:bitsburg.order.failed{${e}}.as_count()`),
                 orderPlaced: m(`sum:bitsburg.order.placed{${e}}.as_count()`),
             },
@@ -291,7 +292,7 @@ export async function getCampaign(rangeKey: string): Promise<CampaignData> {
         timeseries({ s: m(`sum:bitsburg.signup.completed{${e}} by {campaign}.as_count()`) }, w),
         timeseries({ s: m(`sum:bitsburg.order.filled{${e}} by {campaign}.as_count()`) }, w),
         timeseries({ s: krwSum('order', '@campaign.id') }, w),
-        timeseries({ p95: m(`p95:trace.express.request{service:bitsburg-order,${e}}`) }, w, { formula: 'p95', label: '주문 p95(초)' }),
+        timeseries({ p95: m(`p95:trace.express.request{service:bitsburg-order,${e},!resource_name:${HEALTHCHECK_RESOURCE}}`) }, w, { formula: 'p95', label: '주문 p95(초)' }),
         timeseries(
             { f: m(`sum:bitsburg.order.failed{${e}}.as_count()`), p: m(`sum:bitsburg.order.placed{${e}}.as_count()`) },
             w,
