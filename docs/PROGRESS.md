@@ -597,6 +597,28 @@ hj-jg 운영 상황판의 아키텍처 지도·보안 화면을 이 데모 구�
 | SIEM 신호 30일 | 77건 (중간 5 · 낮음 1 · 정보 71) | medium 5, low 1, info 71 |
 | 수집 중인 보안 제품 | 3 / 8 (CSPM · SDS · Cloud SIEM) | AAP·IAST·SBOM·Workload Protection·Code Security 데이터 없음 |
 
+- 이후 승인을 받아 주문 p95(상황판·캠페인 탭)에서도 헬스체크를 뺐고(커밋 419e174), Datadog App 게시 버전 8abe573df3ab2601, EC2 Pulse 재배포까지 마쳤습니다. EC2 전용 App 키로 보안 탭이 정상 조회됐습니다.
+
+### 세 번째 AWS 정리 (2026-12-03 05:25 KST)
+
+사용자 요청: 앱 정지 후 AWS 리소스 삭제. 삭제 대상과 destroy plan을 보여 드리고 승인받은 뒤 실행했습니다.
+
+- 앱 정지: SSM으로 `/opt/bitsburg` 에서 `docker compose --profile traffic --profile pulse down`.
+- `terraform destroy`: plan은 추가 0, 변경 0, 삭제 13이었고 13개 모두 삭제됐습니다. EC2 `i-05a01ff2732d77920`(볼륨 `vol-00fdac988a746d3c3`), EIP 43.202.15.168, VPC `vpc-013ccea595efa57e3`와 서브넷·IGW·라우트 테이블, 보안 그룹 `bitsburg-demo-web`, IAM 역할·프로파일 `bitsburg-demo-ec2`, S3 `bitsburg-demo-artifacts-557652101750`.
+- SSM 파라미터 `/bitsburg-demo/*` 6개 삭제.
+- 남긴 것: Datadog 리소스 전부(Pulse App, App 키 `bitsburg-pulse-ec2`, Connection `bitsburg-admin-api`, 모니터·대시보드·RUM 앱)와 기존 Budget. 다시 살릴 때는 "데모 재가동 (2026-11-12)" 순서대로 하고 admin API 주소(Connection, `src/server/config.ts`)를 새 IP로 맞춥니다.
+- 남은 할 일: 주문 p95 모니터(`infra/datadog/monitors.tf`)와 대시보드 위젯의 헬스체크 제외는 terraform apply 승인 후.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| Terraform state | 0개 |
+| EC2 `i-05a01ff2732d77920` | terminated |
+| `Purpose=coinone-abm-demo` 인스턴스·EIP·VPC·볼륨 | 0개 |
+| S3 버킷 / IAM 역할 | 404 / NoSuchEntity |
+| SSM `/bitsburg-demo/*` | 0개 |
+| 웹 43.202.15.168 | 응답 없음 |
+| Datadog (MCP) `host:bitsburg-demo` agent·APM | 20:23 UTC 이후 데이터 없음 |
+
 ## 최종 요약 (2026-11-09 21:05 KST)
 
 0~7단계와 9단계를 마쳤습니다. 8단계(데이터 점검)는 요청대로 하지 않았고 아래 "다음 날 확인할 것"에 넣었습니다.
